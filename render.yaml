@@ -13,5 +13,7 @@ services:
         value: "true"
       - key: PRELOAD_MODEL
         value: "true"
+      - key: SERVE_UI
+        value: "false"
       - key: API_KEY
         sync: false

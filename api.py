@@ -66,9 +66,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Toggle serving the web UI (set SERVE_UI=false in backend-only microservice deployments)
+SERVE_UI = os.getenv("SERVE_UI", "true").lower() == "true"
+
 # Static directory
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-if os.path.exists(STATIC_DIR):
+if SERVE_UI and os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -127,13 +130,19 @@ class HealthStatus(BaseModel):
     supported_classes: List[str]
 
 
-@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+@app.get("/", include_in_schema=False)
 def serve_ui():
-    index_path = os.path.join(STATIC_DIR, "index.html")
-    if os.path.exists(index_path):
-        with open(index_path, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
-    return HTMLResponse(content="<h2>DermAI API is running. UI index.html not found.</h2>")
+    if SERVE_UI:
+        index_path = os.path.join(STATIC_DIR, "index.html")
+        if os.path.exists(index_path):
+            with open(index_path, "r", encoding="utf-8") as f:
+                return HTMLResponse(content=f.read())
+    return JSONResponse(content={
+        "service": "DermAI Skin Disease Screening API",
+        "status": "running",
+        "docs": "/docs",
+        "health": "/health"
+    })
 
 
 @app.get("/health", response_model=HealthStatus, tags=["System"])
