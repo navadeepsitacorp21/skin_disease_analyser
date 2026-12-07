@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: dermai-skin-analyser
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: USE_ONNX
+        value: "true"
+      - key: PRELOAD_MODEL
+        value: "true"
+      - key: API_KEY
+        sync: false

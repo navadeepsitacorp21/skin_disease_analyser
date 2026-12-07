@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.vscode/
+test_images/
+abp_integration/
+best_model.pth
+train_kaggle_derm10.py
+run_batch_test.py
+run_service.bat
+export_onnx.py
+KAGGLE_TRAINING_GUIDE.md
+README.md
+DEPLOYMENT_GUIDE.md
+test_asgi.py
+*.log

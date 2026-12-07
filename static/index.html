@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>DermAI — Clinical Skin Screening Assistant</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  * { font-family:'Inter',sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { background:#f1f5f9; min-height:100dvh; }
+
+  /* Screen transitions */
+  .screen { display:none; }
+  .screen.active { display:block; animation: fadeUp .35s ease both; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* Selection cards */
+  .sel-card {
+    border:2px solid #e2e8f0;
+    border-radius:12px;
+    background:#fff;
+    cursor:pointer;
+    transition: border-color .15s, background .15s, box-shadow .15s, transform .1s;
+    user-select:none;
+  }
+  .sel-card:not(.selected):hover { border-color:#94a3b8; background:#f8fafc; }
+  .sel-card:active { transform: scale(0.99); }
+  .sel-card.selected { border-color:#2563eb; background:#eff6ff; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+  .sel-card.selected .card-icon { background:#dbeafe; color:#1d4ed8; }
+  .sel-card.selected .card-check { opacity:1; }
+  .card-check { opacity:0; transition: opacity .15s; }
+
+  /* Upload zone */
+  .upload-zone { border:2px dashed #cbd5e1; transition:border-color .2s, background .2s; min-height:190px; }
+  .upload-zone:hover, .upload-zone.drag-over { border-color:#2563eb; background:#eff6ff; }
+  .drop-child { pointer-events: none; }
+
+  /* Progress dots */
+  .step-dot { width:8px; height:8px; border-radius:50%; background:#e2e8f0; transition:all .25s; }
+  .step-dot.active { background:#2563eb; width:22px; border-radius:4px; }
+  .step-dot.done { background:#86efac; }
+
+  /* Confidence fill */
+  @keyframes fillBar { from{width:0} }
+  .bar-fill { animation: fillBar .7s cubic-bezier(.4,0,.2,1) forwards; }
+
+  /* Spinner */
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .spinner { animation:spin .8s linear infinite; }
+
+  /* Result styling */
+  .result-bg { background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#0b162a 100%); }
+
+  /* Urgency badges */
+  .pill-routine  { background:#d1fae5; color:#065f46; border:1px solid #a7f3d0; }
+  .pill-moderate { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+  .pill-high     { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
+
+  /* Print Stylesheet for 1-Page Medical Report */
+  @media print {
+    header, footer, #actionButtons, .no-print { display: none !important; }
+    body { background: #fff !important; color: #000 !important; }
+    .screen { display: block !important; }
+    #screen-0, #screen-1, #screen-2, #screen-3, #screen-4, #screen-5, #screen-6, #screen-7 { display: none !important; }
+    #screen-8 { display: block !important; padding: 0 !important; }
+    .result-bg { background: #1e293b !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .print-border { border: 1px solid #cbd5e1 !important; }
+  }
+
+  ::-webkit-scrollbar { width:5px; }
+  ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:4px; }
+</style>
+</head>
+<body class="flex flex-col min-h-screen overflow-x-hidden text-slate-900">
+
+<!-- ══ HEADER ════════════════════════════════════════════════ -->
+<header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-sm shadow-blue-500/20">
+        <i class="fa-solid fa-dna text-white text-sm"></i>
+      </div>
+      <div>
+        <span class="text-sm font-bold text-slate-900 tracking-tight">DermAI</span>
+        <span class="text-slate-300 mx-1.5 text-xs">|</span>
+        <span class="text-xs text-slate-500 font-medium">Clinical Skin Screening</span>
+      </div>
+    </div>
+    <!-- Step indicator dots -->
+    <div id="stepDots" class="flex items-center gap-1.5 hidden"></div>
+  </div>
+  <!-- Top Progress Bar -->
+  <div class="h-0.5 bg-slate-100">
+    <div id="headerProgress" class="h-full bg-blue-600 transition-all duration-300" style="width:0%"></div>
+  </div>
+</header>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 0 — Upload Image & Fast-Action Bar
+══════════════════════════════════════════════════════════ -->
+<div id="screen-0" class="screen active">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+
+    <div class="mb-6">
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 mb-2">
+        <i class="fa-solid fa-shield-virus text-[10px]"></i> AI-Assisted Triage
+      </div>
+      <h1 class="text-2xl font-bold text-slate-900">Skin Condition Screening</h1>
+      <p class="text-sm text-slate-500 mt-1">Upload a clear photo of the rash, bump, or lesion, answer a brief questionnaire, and receive contextual diagnostic guidance.</p>
+    </div>
+
+    <!-- Upload card -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+
+      <!-- Hidden inputs for file and mobile camera -->
+      <input id="fileInput" type="file" accept="image/*" class="hidden">
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+
+      <div id="dropzone"
+        class="upload-zone rounded-xl cursor-pointer relative select-none flex flex-col items-center justify-center p-6 text-center">
+
+        <div id="dzIdle" class="drop-child flex flex-col items-center gap-3">
+          <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Drop skin image here, or tap to browse</p>
+            <p class="text-xs text-slate-400 mt-0.5">JPEG, PNG, WEBP (Supports smartphone camera & clipboard Ctrl+V)</p>
+          </div>
+        </div>
+
+        <div id="dzPreview" class="hidden w-full flex flex-col items-center gap-3">
+          <div class="relative w-full max-w-xs aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-900/5 shadow-inner">
+            <img id="imgPreview" src="" alt="Preview" class="w-full h-full object-contain">
+            <button id="removeImgBtn"
+              class="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-900/70 hover:bg-rose-600 text-white flex items-center justify-center transition text-xs shadow-md"
+              title="Remove image"
+              onclick="resetImage(event)">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-600 font-medium">
+            <i class="fa-regular fa-file-image text-blue-500"></i>
+            <span id="imgMeta">image.jpg</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons: Camera Capture + Preset Demo Samples -->
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <button type="button" onclick="document.getElementById('cameraInput').click()"
+          class="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/50 text-slate-700 text-xs font-semibold transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-camera text-blue-600"></i>
+          <span>Take Photo with Camera</span>
+        </button>
+      </div>
+
+      <!-- Quick test samples -->
+      <div>
+        <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2">Or test with simulated patterns</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="loadSample('rash')"
+            class="flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-slate-200 hover:border-rose-300 hover:bg-rose-50 transition group">
+            <span class="w-6 h-6 rounded-full bg-rose-100 flex items-center justify-center">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+            </span>
+            <span class="text-[11px] font-medium text-slate-700 group-hover:text-rose-700">Allergic Wheals</span>
+          </button>
+          <button onclick="loadSample('lesion')"
+            class="flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50 transition group">
+            <span class="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-800"></span>
+            </span>
+            <span class="text-[11px] font-medium text-slate-700 group-hover:text-amber-800">Dark Lesion</span>
+          </button>
+          <button onclick="loadSample('dermatitis')"
+            class="flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 transition group">
+            <span class="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+            </span>
+            <span class="text-[11px] font-medium text-slate-700 group-hover:text-blue-700">Dermatitis</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="startBtn" disabled onclick="goTo(1)"
+        class="w-full py-3.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-md shadow-blue-500/20">
+        <span>Continue to Symptom Questions</span>
+        <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+
+    </div>
+
+    <p class="text-center text-xs text-slate-400 mt-4 flex items-center justify-center gap-1.5">
+      <i class="fa-solid fa-lock text-[11px]"></i>
+      Processed securely &bull; Images are not stored on external servers
+    </p>
+
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 1 — Duration
+══════════════════════════════════════════════════════════ -->
+<div id="screen-1" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 1 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">How long have you noticed this condition?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Duration provides essential diagnostic clues for inflammatory vs chronic conditions.</p>
+    </div>
+
+    <div class="space-y-2.5" id="q1-options">
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q1','today',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-sun"></i></div>
+        <span class="text-sm font-medium text-slate-800">Just started today (Sudden onset)</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q1','days',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-calendar-day"></i></div>
+        <span class="text-sm font-medium text-slate-800">2 to 7 days</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q1','weeks',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-calendar-week"></i></div>
+        <span class="text-sm font-medium text-slate-800">1 to 4 weeks</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q1','months',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-calendar"></i></div>
+        <span class="text-sm font-medium text-slate-800">1 to 6 months</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q1','long',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-hourglass-end"></i></div>
+        <span class="text-sm font-medium text-slate-800">More than 6 months</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(0)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="next-1" onclick="goTo(2)" disabled
+        class="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+        Next <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 2 — Symptoms (Multi-select)
+══════════════════════════════════════════════════════════ -->
+<div id="screen-2" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 2 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">What symptoms are you experiencing?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Select all sensations and visible characteristics that apply.</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','itching',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-hand-dots"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Itching / Pruritus</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','pain',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-bolt"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Pain / Tenderness</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','burning',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-fire-flame-simple"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Burning / Stinging</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','redness',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-circle text-rose-500"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Redness / Erythema</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','dryness',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-droplet-slash"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Dryness / Roughness</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','swelling',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-expand"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Swelling / Edema</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','scaling',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-layer-group"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Scaling / Flaking</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','blistering',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-circle-nodes"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Blistering / Vesicles</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+      <div class="sel-card col-span-2 flex flex-col items-center gap-2 px-3 py-3.5 text-center" onclick="toggleMulti('q2','discharge',this)">
+        <div class="card-icon w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition text-lg"><i class="fa-solid fa-droplet text-amber-500"></i></div>
+        <span class="text-xs font-semibold text-slate-800">Discharge, Crusting, or Oozing</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-xs card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(1)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="next-2" onclick="goTo(3)" disabled
+        class="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+        Next <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 3 — Affected Area (Multi-select)
+══════════════════════════════════════════════════════════ -->
+<div id="screen-3" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 3 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">Where on your body is the condition located?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Select all affected anatomical locations.</p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','face',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-face-smile text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Face</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','scalp',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-head-side-cough text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Scalp</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','neck',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-person text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Neck</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','arms',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-hand text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Arms</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','hands',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-hand-back-fist text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Hands</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','chest',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-shirt text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Chest</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','back',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-person-walking text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Back</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','legs',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-socks text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Legs</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+      <div class="sel-card flex flex-col items-center gap-1.5 px-2 py-3 text-center" onclick="toggleMulti('q3','widespread',this)">
+        <div class="card-icon w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center transition"><i class="fa-solid fa-globe text-sm"></i></div>
+        <span class="text-[11px] font-semibold text-slate-800">Widespread</span>
+        <i class="fa-solid fa-circle-check text-blue-600 text-[10px] card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(2)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="next-3" onclick="goTo(4)" disabled
+        class="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+        Next <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 4 — Progression
+══════════════════════════════════════════════════════════ -->
+<div id="screen-4" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 4 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">How has it evolved over time?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Progression speed is an indicator of acute reactivity versus gradual lesion change.</p>
+    </div>
+
+    <div class="space-y-2.5">
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q4','worse',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-arrow-trend-up text-rose-500"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Progressively worsening</span>
+          <p class="text-xs text-slate-400">Spreading to new areas, enlarging, or becoming more severe</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q4','same',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-equals text-slate-400"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Stable / Staying the same</span>
+          <p class="text-xs text-slate-400">No noticeable change in size or appearance</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q4','improving',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-arrow-trend-down text-emerald-500"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Gradually improving</span>
+          <p class="text-xs text-slate-400">Resolving or fading</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q4','flares',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-wave-square text-amber-500"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Comes and goes (Flares up)</span>
+          <p class="text-xs text-slate-400">Periodic flare-ups followed by remission</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(3)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="next-4" onclick="goTo(5)" disabled
+        class="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+        Next <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 5 — Triggers (Multi-select)
+══════════════════════════════════════════════════════════ -->
+<div id="screen-5" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 5 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">Any suspected triggers or recent exposures?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Select any potential contributing factors.</p>
+    </div>
+
+    <div class="space-y-2.5">
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','soap',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-pump-soap"></i></div>
+        <span class="text-sm font-medium text-slate-800">New soap, skincare, cosmetic, or detergent</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','medication',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-pills"></i></div>
+        <span class="text-sm font-medium text-slate-800">New medication, vaccine, or supplement</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','food',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-utensils"></i></div>
+        <span class="text-sm font-medium text-slate-800">Specific food or allergen ingestion</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','sun',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-sun text-amber-500"></i></div>
+        <span class="text-sm font-medium text-slate-800">Sun exposure or excessive heat/sweat</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','stress',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-brain"></i></div>
+        <span class="text-sm font-medium text-slate-800">High psychological stress or acute illness</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','insect',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-bug"></i></div>
+        <span class="text-sm font-medium text-slate-800">Insect bite, animal, or outdoor plant contact</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="toggleMulti('q5','none',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-question"></i></div>
+        <span class="text-sm font-medium text-slate-800">No identifiable trigger</span>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(4)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="next-5" onclick="goTo(6)" disabled
+        class="flex-1 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+        Next <i class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 6 — Previous History
+══════════════════════════════════════════════════════════ -->
+<div id="screen-6" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <span class="text-xs font-semibold uppercase tracking-widest text-blue-600">Question 6 of 6</span>
+      <h2 class="text-xl font-bold text-slate-900 mt-1">Has this condition occurred in the past?</h2>
+      <p class="text-sm text-slate-500 mt-0.5">Recurrence patterns aid in differentiating acute vs chronic dermatoses.</p>
+    </div>
+
+    <div class="space-y-2.5">
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q6','first',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-star-of-life"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">First time ever</span>
+          <p class="text-xs text-slate-400">Never experienced these symptoms before</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q6','resolved',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-rotate-left"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Happened before — resolved spontaneously</span>
+          <p class="text-xs text-slate-400">Resolved naturally without medical treatment</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q6','treated',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-prescription-bottle-medical"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Happened before — required medication</span>
+          <p class="text-xs text-slate-400">Required topical creams, antibiotics, or antihistamines</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+      <div class="sel-card flex items-center gap-4 px-4 py-3.5" onclick="selectSingle('q6','recurring',this)">
+        <div class="card-icon w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center flex-shrink-0 text-sm transition"><i class="fa-solid fa-arrows-rotate"></i></div>
+        <div>
+          <span class="text-sm font-medium text-slate-800">Known diagnosed / Chronic condition</span>
+          <p class="text-xs text-slate-400">Established eczema, psoriasis, or recurrent dermatitis</p>
+        </div>
+        <i class="fa-solid fa-circle-check text-blue-600 ml-auto text-base card-check"></i>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button onclick="goTo(5)" class="flex-1 py-3 rounded-xl text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-arrow-left text-xs"></i> Back
+      </button>
+      <button id="submitBtn" disabled onclick="runAnalysis()"
+        class="flex-1 py-3.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-md shadow-blue-500/20">
+        <i class="fa-solid fa-magnifying-glass-waveform"></i> Generate Screening Report
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 7 — Processing Animation
+══════════════════════════════════════════════════════════ -->
+<div id="screen-7" class="screen">
+  <div class="max-w-2xl mx-auto px-4 py-20 flex flex-col items-center text-center">
+    <div class="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-5">
+      <div class="w-8 h-8 rounded-full border-4 border-blue-200 border-t-blue-600 spinner"></div>
+    </div>
+    <h2 class="text-lg font-bold text-slate-900">Evaluating Screening Profile…</h2>
+    <p class="text-sm text-slate-500 mt-1 max-w-xs">Passing image tensor through EfficientNet-B0 and synthesizing contextual symptom data.</p>
+    <div class="mt-6 w-full max-w-xs space-y-2.5 text-left">
+      <div class="flex items-center gap-2 text-xs text-slate-600"><i class="fa-solid fa-check text-emerald-500 w-4 text-center"></i> Symptom profile captured</div>
+      <div id="loadStep2" class="flex items-center gap-2 text-xs text-slate-500"><div class="w-3 h-3 rounded-full border-2 border-slate-300 border-t-blue-600 spinner w-4"></div> Computing visual classification probabilities…</div>
+      <div id="loadStep3" class="flex items-center gap-2 text-xs text-slate-300"><div class="w-4 h-0.5 bg-slate-200 rounded"></div> Formatting contextual clinical review</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     SCREEN 8 — Clinical Screening Report (5-Section Layout)
+══════════════════════════════════════════════════════════ -->
+<div id="screen-8" class="screen">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5">
+
+    <!-- ══ SECTION 1 — SCREENING RESULT ════════════════════════ -->
+    <section id="section-screening-result" aria-label="Screening Result" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <!-- ScreeningHeader -->
+      <div id="screening-header" class="px-5 sm:px-6 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/60">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+          <span id="reportDate">Screening Date: --</span>
+          <span id="reportId" class="font-mono text-slate-500">REF: #DERM-AI</span>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <span class="text-[11px] font-medium text-slate-500">Image Quality:</span>
+          <span id="qualityStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Acceptable</span>
+        </div>
+      </div>
+
+      <!-- ScreeningResult -->
+      <div class="result-bg px-5 sm:px-6 py-5 text-white">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="flex-1 min-w-0">
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-slate-300">Top Predicted Condition</span>
+            <h2 id="res-disease" class="text-xl sm:text-2xl font-bold text-white mt-1 leading-snug"></h2>
+          </div>
+          <span id="res-urgency" class="text-xs font-bold px-3 py-1.5 rounded-full flex-shrink-0 self-start"></span>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-white/10">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs text-slate-300 font-medium">Image-Model Score</span>
+            <span id="res-confidence" class="text-sm font-bold text-white"></span>
+          </div>
+          <div class="h-2 rounded-full bg-white/20 overflow-hidden">
+            <div id="res-bar" class="h-full rounded-full bar-fill" style="width:0%"></div>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-2.5 leading-relaxed">
+            This score reflects visual pattern similarity from the photo only — it is <strong>not</strong> a confirmed medical diagnosis or a calibrated probability of disease.
+          </p>
+        </div>
+      </div>
+
+      <!-- ImageQualitySummary (Compact inline summary) -->
+      <div id="image-quality-summary" class="px-5 sm:px-6 py-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <span class="text-[11px] text-slate-500 block">Sharpness</span>
+            <span id="q-sharpness" class="font-semibold text-slate-800 mt-0.5 block">Checking...</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <span class="text-[11px] text-slate-500 block">Lighting</span>
+            <span id="q-lighting" class="font-semibold text-slate-800 mt-0.5 block">Checking...</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <span class="text-[11px] text-slate-500 block">Skin Surface</span>
+            <span id="q-skin" class="font-semibold text-slate-800 mt-0.5 block">Checking...</span>
+          </div>
+        </div>
+
+        <!-- Warning advisory & Retake action when applicable -->
+        <div id="safetyAdvisoriesBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs text-amber-900">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <div class="space-y-1 flex-1 min-w-0">
+              <span class="font-semibold text-amber-900 block">Screening Advisory</span>
+              <p id="advisorySummaryText" class="text-xs text-amber-900 leading-relaxed"></p>
+            </div>
+            <button id="retakePhotoBtn" type="button" onclick="retakePhoto()" class="hidden min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition self-start flex-shrink-0 no-print focus:outline-none focus:ring-2 focus:ring-rose-500/40">
+              Retake Photo
+            </button>
+          </div>
+          <p id="qualityPracticalTip" class="hidden text-[11px] text-amber-800 pt-1.5 border-t border-amber-200/70"></p>
+          <div id="advisoryExpandWrapper" class="hidden pt-1">
+            <button id="toggleAdvisoryDetailsBtn" type="button" aria-expanded="false" aria-controls="advisoryDetailsPanel" onclick="toggleAdvisoryDetails()"
+              class="text-[11px] font-semibold text-amber-900 hover:underline flex items-center gap-1.5 focus:outline-none">
+              <i id="toggleAdvisoryDetailsIcon" class="fa-solid fa-chevron-down text-[9px] transition-transform duration-200" aria-hidden="true"></i>
+              <span id="toggleAdvisoryDetailsText">View advisory details</span>
+            </button>
+            <div id="advisoryDetailsPanel" class="hidden mt-2">
+              <ul id="safetyAdvisoriesList" class="space-y-1 pl-4 list-disc text-xs leading-relaxed"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ SECTION 2 — CONDITION OVERVIEW ══════════════════════ -->
+    <section id="section-condition-overview" aria-label="Condition Overview" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Condition Overview</h3>
+      <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start">
+        <div class="w-full sm:w-32 h-40 sm:h-32 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex-shrink-0 flex items-center justify-center">
+          <img id="res-thumbnail" src="" alt="Submitted skin condition photo" class="w-full h-full object-cover">
+        </div>
+        <div class="flex-1 min-w-0 space-y-1.5">
+          <h4 id="res-overview-disease" class="text-base font-bold text-slate-900 leading-snug"></h4>
+          <p id="res-desc" class="text-sm text-slate-700 leading-relaxed"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ SECTION 3 — OTHER POSSIBLE CONDITIONS ═══════════════ -->
+    <section id="section-other-conditions" aria-label="Other Possible Conditions" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div>
+        <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Other Possible Conditions</h3>
+        <p class="text-xs text-slate-500 mt-1">Top three model predictions shown first. Probabilities reflect image analysis only.</p>
+      </div>
+
+      <!-- Top 3 Predictions with compact horizontal bars -->
+      <div id="res-differential" class="space-y-3"></div>
+
+      <!-- Expandable Remaining Predictions -->
+      <div id="differential-expand-wrapper" class="pt-2 border-t border-slate-100">
+        <button id="toggleDifferentialBtn" type="button" aria-expanded="false" aria-controls="differential-remaining" onclick="toggleRemainingDifferential()"
+          class="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition flex items-center justify-center sm:justify-start gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+          <i id="toggleDifferentialIcon" class="fa-solid fa-chevron-down text-[10px] text-slate-500 transition-transform duration-200" aria-hidden="true"></i>
+          <span id="toggleDifferentialText">Show remaining conditions</span>
+        </button>
+
+        <div id="differential-remaining" class="hidden mt-4 space-y-2.5">
+          <div id="res-problist" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ SECTION 4 — YOUR SYMPTOMS ═══════════════════════════ -->
+    <section id="section-your-symptoms" aria-label="Your Symptoms" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+        <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Your Symptoms</h3>
+        <span class="text-[11px] text-slate-400">Reported questionnaire profile (separate from model score)</span>
+      </div>
+      <div id="res-symptoms" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- ══ SECTION 5 — WHAT TO DO NEXT ═════════════════════════ -->
+    <section id="section-what-to-do-next" aria-label="What To Do Next" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-500">What To Do Next</h3>
+
+      <!-- Emergency Red-Flag Guidance (Conditional) -->
+      <div id="redFlagAlert" role="alert" class="hidden bg-rose-600 text-white rounded-xl p-4 flex gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-lg flex-shrink-0 mt-0.5" aria-hidden="true"></i>
+        <div>
+          <p class="text-sm font-bold">Urgent Medical Warning</p>
+          <p id="redFlagText" class="text-xs mt-1 leading-relaxed text-rose-100"></p>
+        </div>
+      </div>
+
+      <!-- General Care Guidance -->
+      <div class="space-y-1.5">
+        <p class="text-xs font-semibold text-slate-800">General Care Guidance</p>
+        <p id="res-guidance" class="text-sm text-slate-700 leading-relaxed"></p>
+      </div>
+
+      <!-- Unified Doctor Consultation & Referral Recommendation -->
+      <div id="doctorRecommendationBox" class="hidden rounded-xl bg-blue-50 border border-blue-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="space-y-1">
+          <p id="doctorRecommendationTitle" class="text-xs font-bold text-blue-900">Doctor Consultation Recommendation</p>
+          <p id="doctorRecommendationText" class="text-xs text-blue-900 leading-relaxed"></p>
+        </div>
+        <button id="referralPrintBtn" type="button" onclick="window.print()" class="hidden min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition flex-shrink-0 no-print focus:outline-none focus:ring-2 focus:ring-rose-500/40">
+          Print Referral Summary
+        </button>
+      </div>
+    </section>
+
+    <!-- ── Compact Medical Disclaimer Footer (Outside 5 Sections) ── -->
+    <footer id="report-medical-disclaimer" aria-label="Medical Disclaimer" class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3.5 flex gap-3">
+      <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 flex-shrink-0 text-sm" aria-hidden="true"></i>
+      <p class="text-xs text-amber-900 leading-relaxed">
+        <strong>Preliminary AI Screening Only:</strong> This assessment is for preliminary decision-support only and does not constitute a medical diagnosis. Only a licensed physician or dermatologist conducting an in-person examination can diagnose and prescribe treatment.
+      </p>
+    </footer>
+
+    <!-- ── Action Bar: Print & New Screening (Hidden on Print) ── -->
+    <div id="actionButtons" class="flex flex-col sm:flex-row gap-3 pt-1 no-print">
+      <button type="button" onclick="window.print()" class="flex-1 min-h-[44px] py-3 px-4 rounded-xl text-sm font-semibold text-slate-700 border border-slate-200 bg-white hover:bg-slate-50 transition flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+        <i class="fa-solid fa-print text-slate-500" aria-hidden="true"></i> Print / Save PDF Report
+      </button>
+      <button type="button" onclick="startOver()" class="flex-1 min-h-[44px] py-3 px-4 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Start New Screening
+      </button>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ── Footer ── -->
+<footer class="bg-white border-t border-slate-200 mt-auto no-print">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between text-xs text-slate-400">
+    <span>DermAI &bull; EfficientNet-B0 Screening Service</span>
+    <a href="/docs" target="_blank" class="hover:text-blue-600 transition flex items-center gap-1">
+      <i class="fa-solid fa-code text-[10px]"></i> Swagger API Docs
+    </a>
+  </div>
+</footer>
+
+
+<!-- ══════════════════════════════════════════════════════════
+     CORE JAVASCRIPT
+══════════════════════════════════════════════════════════ -->
+<script>
+let imageBlob = null;
+let fileName = 'image.jpg';
+let _lastAiResult = null;
+let currentScreen = 0;
+
+const answers = {
+  q1: null,           // duration (string)
+  q2: new Set(),      // symptoms (multi)
+  q3: new Set(),      // locations (multi)
+  q4: null,           // progression (string)
+  q5: new Set(),      // triggers (multi)
+  q6: null            // previous (string)
+};
+
+const DISEASES = {
+  // 1. Tinea / Fungal
+  "Tinea / Fungal infections (Ringworm)": {
+    urgency: "Routine",
+    desc: "Superficial fungal infection (dermatophytosis) marked by circular or ring-shaped scaly patches with raised erythematous borders and central clearing. Highly prevalent in warm, humid climates.",
+    guidance: "Keep the affected area clean and dry, and avoid sharing towels or clothing. Strictly avoid unprescribed steroid creams, as they can worsen fungal spread.",
+    consult: "Consult a general physician or dermatologist if lesions are extensive, spreading, or fail to improve.",
+    alignSymptoms: ["itching","redness","scaling","dryness"],
+    alignTriggers: ["stress","sun"]
+  },
+  // 2. Eczema
+  "Eczema / Atopic dermatitis": {
+    urgency: "Routine",
+    desc: "Chronic inflammatory pruritic skin condition characterized by dry, red, itchy, and thickened (lichenified) skin patches. Frequently flares with environmental changes or allergen exposure.",
+    guidance: "Moisturize frequently with thick, fragrance-free emollients immediately after bathing. Avoid harsh soaps, hot water, and known irritants.",
+    consult: "Schedule a consultation with your physician or dermatologist if lesions become widespread, worsen, or show signs of secondary infection.",
+    alignSymptoms: ["itching","redness","dryness","scaling"],
+    alignTriggers: ["soap","stress","sun"]
+  },
+  // 3. Contact Dermatitis
+  "Contact dermatitis (Allergic & Irritant)": {
+    urgency: "Routine",
+    desc: "Localized skin reaction triggered by direct contact with a specific irritant or allergen (such as hair dye/PPD, cement, footwear rubber, nickel, detergents, or parthenium weed).",
+    guidance: "Identify and avoid contact with the suspected trigger. Wash the skin gently after accidental exposure and use cool compresses or a soothing barrier moisturizer.",
+    consult: "See a dermatologist for evaluation and patch testing if recurring episodes occur without a clear known trigger.",
+    alignSymptoms: ["itching","redness","burning","swelling","blistering"],
+    alignTriggers: ["soap","medication"]
+  },
+  // 4. Acne
+  "Acne vulgaris & Rosacea": {
+    urgency: "Routine",
+    desc: "Inflammation of the pilosebaceous units presenting with comedones (blackheads/whiteheads), red papules, pustules, or deeper inflammatory nodules on the face, chest, or back.",
+    guidance: "Cleanse gently twice daily with a mild, non-comedogenic cleanser. Avoid picking or squeezing lesions to prevent dark spots and scarring.",
+    consult: "Consult a dermatologist if acne is painful, cystic, or causing scarring to discuss appropriate clinical care.",
+    alignSymptoms: ["pain","redness","discharge"],
+    alignTriggers: ["stress","soap"]
+  },
+  // 5. Folliculitis / Bacterial
+  "Folliculitis & Bacterial infections": {
+    urgency: "Routine",
+    desc: "Superficial or deep infection/inflammation of hair follicles or skin by bacteria (commonly Staphylococcus aureus), producing tender red bumps, boils (furuncles), or honey-colored crusts (impetigo).",
+    guidance: "Maintain gentle hygiene, avoid shaving over active lesions, wear loose-fitting breathable clothing, and apply warm compresses.",
+    consult: "Consult a healthcare provider promptly if lesions are painful, spreading, or failing to improve with gentle hygiene.",
+    alignSymptoms: ["pain","redness","itching","discharge"],
+    alignTriggers: ["soap","stress"]
+  },
+  // 6. Psoriasis / Lichen Planus
+  "Psoriasis & Lichen Planus": {
+    urgency: "Routine",
+    desc: "Chronic autoimmune papulosquamous conditions presenting as well-demarcated silvery scaly plaques (Psoriasis) or violaceous (purple), pruritic, flat-topped polygonal papules (Lichen Planus).",
+    guidance: "Maintain daily skin hydration and avoid picking or scratching plaques. Keep track of flare patterns or any joint discomfort.",
+    consult: "Consult a dermatologist for confirmation and a long-term management plan. Any accompanying joint pain or stiffness warrants prompt clinical evaluation.",
+    alignSymptoms: ["scaling","dryness","itching","redness"],
+    alignTriggers: ["stress","medication","sun"]
+  },
+  // 7. Scabies
+  "Scabies & Parasitic infestations": {
+    urgency: "Moderate",
+    desc: "Highly contagious parasitic skin infestation caused by Sarcoptes scabiei mites. Classic presentation includes intensely itchy small papules, excoriations, and linear burrows in finger webs, wrists, and waistline, worse at night.",
+    guidance: "Avoid close skin-to-skin contact and wash bedsheets and clothing in hot water. Do not self-treat without medical confirmation.",
+    consult: "See a doctor promptly to confirm the diagnosis and coordinate appropriate evaluation for close household contacts.",
+    alignSymptoms: ["itching","redness","scaling"],
+    alignTriggers: ["stress"]
+  },
+  // 8. Urticaria
+  "Urticaria & Allergic wheals (Hives)": {
+    urgency: "Moderate",
+    desc: "Acute or chronic allergic reaction causing transient, intensely itchy raised wheals that move around the body. Often triggered by foods, medications, viral infections, dust mites, or extreme heat.",
+    guidance: "Avoid suspected triggers, wear loose clothing, and apply cool compresses to soothe itching. Seek emergency care immediately if accompanied by lip or tongue swelling, hoarseness, or difficulty breathing.",
+    consult: "Seek prompt medical attention if hives persist past 48 hours or recur continuously, and emergency care immediately if breathing or throat symptoms occur.",
+    alignSymptoms: ["itching","redness","swelling","burning"],
+    alignTriggers: ["food","medication","insect","soap"]
+  },
+  // 9. Pigmentary
+  "Pigmentary disorders (Melasma & Vitiligo)": {
+    urgency: "Routine",
+    desc: "Melanocyte dysfunction resulting in hyperpigmented brown/grey facial patches (Melasma) or depigmented milky-white macules (Vitiligo). Very common concern in South Asian skin tones.",
+    guidance: "Use daily broad-spectrum sun protection and avoid unverified bleaching creams.",
+    consult: "Consult a dermatologist for a clinical examination and safe, tailored pigment management options.",
+    alignSymptoms: ["dryness","scaling"],
+    alignTriggers: ["sun","stress"]
+  },
+  // 10. Lesion
+  "Lesion — dermoscopic review recommended": {
+    urgency: "High",
+    desc: "An atypical, pigmented, or irregular cutaneous lesion displaying visual characteristics that warrant specialized dermoscopic evaluation to rule out dysplasia or skin malignancy.",
+    guidance: "Avoid picking, scratching, or applying over-the-counter creams to the lesion. Protect the area from direct UV exposure and note any rapid changes in diameter, border, or coloration.",
+    consult: "Book an in-person clinical dermoscopy examination with a dermatologist promptly. Urgent evaluation is strongly advised if the lesion bleeds, oozes, or has evolved rapidly.",
+    alignSymptoms: ["pain","itching","discharge","blistering"],
+    alignTriggers: ["sun"]
+  },
+  // Legacy aliases
+  "Eczema / dermatitis": {
+    urgency: "Routine",
+    desc: "A common inflammatory dermatosis marked by dry, itchy, erythematous patches. It frequently flares in response to allergens, irritant contact, or environmental stressors.",
+    guidance: "Apply thick, fragrance-free emollient moisturizers liberally several times daily. Avoid known triggers such as harsh soaps, detergents, or synthetic fabrics.",
+    consult: "Schedule a consultation with your general physician or dermatologist if lesions become widespread, worsen, or show signs of secondary infection.",
+    alignSymptoms: ["itching","redness","dryness","scaling"],
+    alignTriggers: ["soap","stress","sun"]
+  },
+  "Urticaria / allergic reaction": {
+    urgency: "Moderate",
+    desc: "Transient, raised, erythematous wheals (hives) mediated by histamine release. Typical triggers include adverse food reactions, new medications, insect bites, or viral infections.",
+    guidance: "Apply cool compresses to soothe the area, avoid hot showers, and avoid suspected triggers.",
+    consult: "Seek urgent medical attention if hives persist past 48 hours or recur continuously. Seek emergency care immediately if accompanied by facial/lip swelling, throat tightness, or shortness of breath.",
+    alignSymptoms: ["itching","redness","swelling","burning"],
+    alignTriggers: ["food","medication","insect","soap"]
+  },
+  "Folliculitis / acne-like": {
+    urgency: "Routine",
+    desc: "Inflammatory or superficial bacterial infection centered on hair follicles, producing small erythematous papules or pustules. Commonly triggered by friction, shaving, or occlusive skincare.",
+    guidance: "Cleanse gently twice daily with a mild cleanser. Avoid friction from tight clothing and avoid squeezing or popping lesions.",
+    consult: "Consult a healthcare provider if lesions are intensely painful, spreading rapidly, or failing to improve with gentle hygiene.",
+    alignSymptoms: ["pain","redness","itching","discharge"],
+    alignTriggers: ["soap","stress"]
+  },
+  "Psoriasis / papulosquamous": {
+    urgency: "Routine",
+    desc: "A chronic autoimmune papulosquamous disorder characterized by hyperproliferation of keratinocytes, resulting in sharply demarcated plaques covered by silvery-white scales.",
+    guidance: "Maintain consistent skin hydration and avoid picking or scratching plaques.",
+    consult: "Consult a dermatologist for confirmation and a long-term management strategy. Any accompanying joint pain or stiffness warrants prompt clinical evaluation for psoriatic arthritis.",
+    alignSymptoms: ["scaling","dryness","itching","redness"],
+    alignTriggers: ["stress","medication","sun"]
+  }
+};
+
+/* ── DOM Helper ── */
+const $ = id => document.getElementById(id);
+
+/* ── Navigation ── */
+function goTo(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(`screen-${n}`).classList.add('active');
+  currentScreen = n;
+  updateProgress();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress() {
+  const pct = currentScreen === 0 ? 0 : (currentScreen / 6) * 100;
+  $('headerProgress').style.width = Math.min(pct, 100) + '%';
+
+  const dots = $('stepDots');
+  if (currentScreen === 0 || currentScreen >= 7) {
+    dots.classList.add('hidden');
+    return;
+  }
+  dots.classList.remove('hidden');
+  dots.innerHTML = '';
+  for (let i = 1; i <= 6; i++) {
+    const d = document.createElement('div');
+    d.className = 'step-dot' + (i < currentScreen ? ' done' : i === currentScreen ? ' active' : '');
+    dots.appendChild(d);
+  }
+}
+
+/* ── Selection Helpers ── */
+function selectSingle(qid, value, el) {
+  const wasSelected = el.classList.contains('selected');
+  const container = el.closest('[id^="screen-"]') || el.parentElement;
+  container.querySelectorAll('.sel-card').forEach(c => {
+    c.classList.remove('selected');
+    c.setAttribute('aria-pressed', 'false');
+  });
+  if (wasSelected) {
+    answers[qid] = null;
+  } else {
+    el.classList.add('selected');
+    el.setAttribute('aria-pressed', 'true');
+    answers[qid] = value;
+  }
+  checkNext(qid);
+}
+
+function toggleMulti(qid, value, el) {
+  const container = el.closest('[id^="screen-"]') || el.parentElement;
+  if (answers[qid].has(value)) {
+    el.classList.remove('selected');
+    el.setAttribute('aria-pressed', 'false');
+    answers[qid].delete(value);
+  } else {
+    // On triggers (q5), "none" is mutually exclusive with specific triggers
+    if (qid === 'q5' && value === 'none') {
+      answers[qid].clear();
+      container.querySelectorAll('.sel-card').forEach(c => {
+        c.classList.remove('selected');
+        c.setAttribute('aria-pressed', 'false');
+      });
+    } else if (qid === 'q5' && answers[qid].has('none')) {
+      answers[qid].delete('none');
+      const noneCard = container.querySelector('[onclick*="\'none\'"]');
+      if (noneCard) {
+        noneCard.classList.remove('selected');
+        noneCard.setAttribute('aria-pressed', 'false');
+      }
+    }
+    el.classList.add('selected');
+    el.setAttribute('aria-pressed', 'true');
+    answers[qid].add(value);
+  }
+  checkNext(qid);
+}
+
+function checkNext(qid) {
+  const qNum = parseInt(qid.replace('q', ''));
+  const nextBtn = $(`next-${qNum}`);
+  const submitBtn = $('submitBtn');
+  const val = answers[qid];
+  const hasVal = val instanceof Set ? val.size > 0 : val !== null;
+  if (nextBtn) nextBtn.disabled = !hasVal;
+  if (qNum === 6 && submitBtn) submitBtn.disabled = !hasVal;
+}
+
+/* ── Keyboard Support ── */
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (currentScreen >= 1 && currentScreen <= 5) {
+      const nextBtn = $(`next-${currentScreen}`);
+      if (nextBtn && !nextBtn.disabled) goTo(currentScreen + 1);
+    } else if (currentScreen === 6) {
+      const submitBtn = $('submitBtn');
+      if (submitBtn && !submitBtn.disabled) runAnalysis();
+    }
+  }
+});
+
+/* ── File & Camera Input Handlers ── */
+const dropzone = $('dropzone');
+const fileInput = $('fileInput');
+const cameraInput = $('cameraInput');
+
+dropzone.addEventListener('click', e => {
+  if (!e.target.closest('#removeImgBtn')) fileInput.click();
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+cameraInput.addEventListener('change', e => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0], 'camera_capture.jpg');
+});
+
+// Drag & drop without child flicker
+let dragCounter = 0;
+dropzone.addEventListener('dragenter', e => {
+  e.preventDefault();
+  dragCounter++;
+  dropzone.classList.add('drag-over');
+});
+dropzone.addEventListener('dragleave', e => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    dropzone.classList.remove('drag-over');
+  }
+});
+dropzone.addEventListener('dragover', e => { e.preventDefault(); });
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropzone.classList.remove('drag-over');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+// Paste from clipboard (Ctrl+V)
+window.addEventListener('paste', e => {
+  if (!e.clipboardData) return;
+  for (const item of e.clipboardData.items) {
+    if (item.type && item.type.startsWith('image/')) {
+      handleFile(item.getAsFile(), 'pasted_skin_photo.png');
+      break;
+    }
+  }
+});
+
+function handleFile(file, customName) {
+  if (!file.type || !file.type.startsWith('image/')) {
+    showToast('Please select a valid image file (JPEG, PNG, or WEBP).');
+    return;
+  }
+  imageBlob = file;
+  fileName = customName || file.name || 'skin_image.jpg';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    $('imgPreview').src = e.target.result;
+    $('dzIdle').classList.add('hidden');
+    $('dzPreview').classList.remove('hidden');
+    $('imgMeta').textContent = `${fileName} · ${(file.size / 1024).toFixed(0)} KB`;
+    $('startBtn').disabled = false;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetImage(e) {
+  if (e) e.stopPropagation();
+  imageBlob = null;
+  fileInput.value = '';
+  cameraInput.value = '';
+  $('imgPreview').src = '';
+  $('dzPreview').classList.add('hidden');
+  $('dzIdle').classList.remove('hidden');
+  $('startBtn').disabled = true;
+}
+
+function loadSample(type) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 224;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#dfaf9b';
+  ctx.fillRect(0, 0, 224, 224);
+
+  if (type === 'rash') {
+    for (let i = 0; i < 45; i++) {
+      ctx.beginPath();
+      ctx.arc(40 + Math.random() * 144, 40 + Math.random() * 144, 4 + Math.random() * 14, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.35 + Math.random() * 0.4})`;
+      ctx.fill();
+    }
+  } else if (type === 'lesion') {
+    const g = ctx.createRadialGradient(112, 112, 4, 112, 112, 65);
+    g.addColorStop(0, '#1c0c05');
+    g.addColorStop(0.5, '#4a1e0f');
+    g.addColorStop(1, 'rgba(100, 50, 25, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(112, 112, 65, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+    ctx.fillRect(28, 42, 168, 140);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(28 + Math.random() * 168, 42 + Math.random() * 140, 2 + Math.random() * 3, 2 + Math.random() * 3);
+    }
+  }
+  c.toBlob(b => handleFile(b, `${type}_sample.jpg`), 'image/jpeg', 0.95);
+}
+
+/* ── Analysis Orchestration ── */
+async function runAnalysis() {
+  goTo(7);
+
+  setTimeout(() => {
+    $('loadStep2').innerHTML = '<i class="fa-solid fa-check text-emerald-500 w-4 text-center"></i> Visual pattern classification complete';
+    $('loadStep3').innerHTML = '<div class="w-3 h-3 rounded-full border-2 border-slate-300 border-t-blue-600 spinner w-4"></div> Synthesizing clinical review…';
+    $('loadStep3').className = 'flex items-center gap-2 text-xs text-slate-600';
+  }, 1000);
+
+  try {
+    const form = new FormData();
+    form.append('file', imageBlob, fileName);
+    const res = await fetch('/api/skin/predict', { method: 'POST', body: form });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.detail || 'Inference failed');
+    }
+    const data = await res.json();
+    setTimeout(() => renderResult(data), 1400);
+  } catch (err) {
+    setTimeout(() => {
+      startOver();
+      showToast('Analysis error: ' + err.message);
+    }, 600);
+  }
+}
+
+/* ── Modular Report Components ── */
+function ScreeningHeader(data) {
+  const now = new Date();
+  $('reportDate').textContent = `Screening Date: ${now.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  $('reportId').textContent = `REF: #DERM-${Math.floor(100000 + Math.random() * 900000)}`;
+
+  const q = data.image_quality;
+  const qBadge = $('qualityStatusBadge');
+  if (q && qBadge) {
+    const hasQualityWarnings = q.warnings && q.warnings.length > 0;
+    if (!q.is_acceptable) {
+      qBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+      qBadge.textContent = 'Retake recommended';
+    } else if (hasQualityWarnings) {
+      qBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+      qBadge.textContent = 'Usable with caution';
+    } else {
+      qBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+      qBadge.textContent = 'Acceptable';
+    }
+  }
+}
+
+function ScreeningResult(data) {
+  $('res-disease').textContent = data.predicted_disease;
+  $('res-confidence').textContent = data.confidence_percentage;
+
+  const bar = $('res-bar');
+  const badge = $('res-urgency');
+  const colMap = {
+    High: { bar: '#f87171', badge: 'pill-high' },
+    Moderate: { bar: '#fbbf24', badge: 'pill-moderate' },
+    Routine: { bar: '#34d399', badge: 'pill-routine' }
+  };
+  const col = colMap[data.urgency] || colMap.Routine;
+  bar.style.background = col.bar;
+  bar.style.width = data.confidence_percentage;
+  badge.className = `text-xs font-bold px-3 py-1.5 rounded-full flex-shrink-0 self-start ${col.badge}`;
+  badge.textContent = data.urgency === 'High' ? '⚠ High Priority Evaluation' : `${data.urgency} Urgency`;
+}
+
+function ImageQualitySummary(quality, advisories) {
+  if (quality) {
+    if ($('q-sharpness')) $('q-sharpness').textContent = `${quality.sharpness_rating}`;
+    if ($('q-lighting')) $('q-lighting').textContent = `${quality.lighting_rating}`;
+    if ($('q-skin')) $('q-skin').textContent = quality.skin_detected ? `${quality.skin_presence_pct}% match` : 'Low skin chrominance';
+  }
+
+  const advBox = $('safetyAdvisoriesBox');
+  const advSummary = $('advisorySummaryText');
+  const advList = $('safetyAdvisoriesList');
+  const advExpand = $('advisoryExpandWrapper');
+  const advPanel = $('advisoryDetailsPanel');
+  const advBtn = $('toggleAdvisoryDetailsBtn');
+  const advText = $('toggleAdvisoryDetailsText');
+  const advIcon = $('toggleAdvisoryDetailsIcon');
+  const retakeBtn = $('retakePhotoBtn');
+  const tipEl = $('qualityPracticalTip');
+
+  if (advPanel) advPanel.classList.add('hidden');
+  if (advBtn) advBtn.setAttribute('aria-expanded', 'false');
+  if (advIcon) advIcon.style.transform = 'rotate(0deg)';
+
+  if (advBox && advList) {
+    if (advisories && advisories.length > 0) {
+      advBox.classList.remove('hidden');
+
+      // Build one concise combined summary line
+      const summaryParts = [];
+      if (advisories.some(a => a.includes('blurry') || a.includes('resolution') || a.includes('dark') || a.includes('glare') || a.includes('skin surface'))) {
+        summaryParts.push('Image quality issue detected');
+      }
+      if (advisories.some(a => a.includes('Suspicious Lesion'))) {
+        summaryParts.push('atypical lesion features flagged');
+      }
+      if (advisories.some(a => a.includes('Visual overlap'))) {
+        summaryParts.push('visual overlap between top conditions');
+      }
+      if (advisories.some(a => a.includes('Low Diagnostic Certainty'))) {
+        summaryParts.push('low model certainty (<35%)');
+      }
+      if (advSummary) {
+        advSummary.textContent = summaryParts.length > 0
+          ? summaryParts.join(' · ').replace(/^./, c => c.toUpperCase()) + '.'
+          : advisories[0];
+      }
+
+      advList.innerHTML = advisories.map(a => `<li>${a}</li>`).join('');
+      if (advExpand) {
+        advExpand.classList.remove('hidden');
+        if (advText) advText.textContent = `View advisory details (${advisories.length})`;
+      }
+    } else {
+      advBox.classList.add('hidden');
+      if (advSummary) advSummary.textContent = '';
+      advList.innerHTML = '';
+      if (advExpand) advExpand.classList.add('hidden');
+    }
+  }
+
+  const hasQualityIssue = quality && (!quality.is_acceptable || (quality.warnings && quality.warnings.length > 0));
+  if (retakeBtn) {
+    if (hasQualityIssue) {
+      retakeBtn.classList.remove('hidden');
+    } else {
+      retakeBtn.classList.add('hidden');
+    }
+  }
+
+  if (tipEl) {
+    if (hasQualityIssue) {
+      const tips = [];
+      if (quality.sharpness_rating && quality.sharpness_rating.includes('Blurry')) tips.push('hold the camera steady and tap to focus');
+      if (quality.lighting_rating && quality.lighting_rating.includes('Overexposed')) tips.push('disable flash and avoid direct glare');
+      if (quality.lighting_rating && quality.lighting_rating.includes('Underexposed')) tips.push('move to bright, indirect lighting');
+      if (!quality.skin_detected) tips.push('center the affected skin area in frame');
+      tipEl.textContent = tips.length > 0
+        ? `Practical tip: ${tips.join('; ')}.`
+        : 'Practical tip: Use bright indirect lighting without flash and keep the skin area in sharp focus.';
+      tipEl.classList.remove('hidden');
+    } else {
+      tipEl.classList.add('hidden');
+      tipEl.textContent = '';
+    }
+  }
+}
+
+function toggleAdvisoryDetails() {
+  const panel = $('advisoryDetailsPanel');
+  const btn = $('toggleAdvisoryDetailsBtn');
+  const text = $('toggleAdvisoryDetailsText');
+  const icon = $('toggleAdvisoryDetailsIcon');
+  if (!panel || !btn) return;
+
+  const isExpanded = !panel.classList.contains('hidden');
+  const count = (_lastAiResult && _lastAiResult.safety_advisories) ? _lastAiResult.safety_advisories.length : 0;
+
+  if (isExpanded) {
+    panel.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+    if (icon) icon.style.transform = 'rotate(0deg)';
+    if (text) text.textContent = `View advisory details (${count})`;
+  } else {
+    panel.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    if (icon) icon.style.transform = 'rotate(180deg)';
+    if (text) text.textContent = 'Hide advisory details';
+  }
+}
+
+function retakePhoto() {
+  resetImage();
+  goTo(0);
+}
+
+function ConditionOverview(data, info) {
+  $('res-thumbnail').src = $('imgPreview').src;
+  $('res-overview-disease').textContent = data.predicted_disease;
+  $('res-desc').textContent = info.desc || data.description;
+}
+
+function DifferentialDiagnosis(data) {
+  const allPreds = data.all_predictions || [];
+  const topThree = allPreds.slice(0, 3);
+  const remainingPreds = allPreds.slice(3);
+
+  // Top 3 with compact horizontal probability bars (actual model scores)
+  const diffContainer = $('res-differential');
+  if (diffContainer) {
+    diffContainer.innerHTML = '';
+    topThree.forEach((item, idx) => {
+      const isTop = idx === 0;
+      const barCol = isTop ? (data.urgency === 'High' ? '#ef4444' : data.urgency === 'Moderate' ? '#f59e0b' : '#2563eb') : '#64748b';
+      diffContainer.innerHTML += `
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center gap-2">
+            <span class="text-xs sm:text-sm ${isTop ? 'font-semibold text-slate-900' : 'font-medium text-slate-700'} truncate">${idx + 1}. ${item.class_name}</span>
+            <span class="text-xs sm:text-sm font-bold flex-shrink-0 ${isTop ? 'text-blue-700' : 'text-slate-600'}">${item.percentage}</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full bar-fill" style="background:${barCol}; width:${item.percentage}"></div>
+          </div>
+        </div>`;
+    });
+  }
+
+  // Remaining predictions inside expandable panel
+  const expandWrapper = $('differential-expand-wrapper');
+  const probList = $('res-problist');
+  const remainingPanel = $('differential-remaining');
+  const toggleBtn = $('toggleDifferentialBtn');
+  const toggleText = $('toggleDifferentialText');
+  const toggleIcon = $('toggleDifferentialIcon');
+
+  if (remainingPanel) remainingPanel.classList.add('hidden');
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+  if (toggleIcon) toggleIcon.style.transform = 'rotate(0deg)';
+
+  if (expandWrapper && probList && remainingPreds.length > 0) {
+    expandWrapper.classList.remove('hidden');
+    if (toggleText) toggleText.textContent = `Show remaining conditions (${remainingPreds.length})`;
+    probList.innerHTML = '';
+    remainingPreds.forEach((item, idx) => {
+      probList.innerHTML += `
+        <div class="space-y-1">
+          <div class="flex justify-between items-center gap-2">
+            <span class="text-xs font-medium text-slate-600 truncate">${idx + 4}. ${item.class_name}</span>
+            <span class="text-xs font-semibold text-slate-500 flex-shrink-0">${item.percentage}</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full bar-fill" style="background:#94a3b8; width:${item.percentage}"></div>
+          </div>
+        </div>`;
+    });
+  } else if (expandWrapper) {
+    expandWrapper.classList.add('hidden');
+  }
+}
+
+function toggleRemainingDifferential() {
+  const panel = $('differential-remaining');
+  const btn = $('toggleDifferentialBtn');
+  const text = $('toggleDifferentialText');
+  const icon = $('toggleDifferentialIcon');
+  if (!panel || !btn) return;
+
+  const isExpanded = !panel.classList.contains('hidden');
+  const count = (_lastAiResult && _lastAiResult.all_predictions) ? Math.max(0, _lastAiResult.all_predictions.length - 3) : 0;
+
+  if (isExpanded) {
+    panel.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+    if (icon) icon.style.transform = 'rotate(0deg)';
+    if (text) text.textContent = `Show remaining conditions (${count})`;
+  } else {
+    panel.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    if (icon) icon.style.transform = 'rotate(180deg)';
+    if (text) text.textContent = 'Hide remaining conditions';
+  }
+}
+
+function SymptomSummary(syms, areas, triggers) {
+  const symContainer = $('res-symptoms');
+  symContainer.innerHTML = '';
+  const chipData = [
+    { label: durationLabel(answers.q1), icon: 'fa-clock', color: 'bg-slate-100 text-slate-700' },
+    ...Array.from(syms).map(s => ({ label: s.charAt(0).toUpperCase() + s.slice(1), icon: 'fa-circle-dot', color: 'bg-blue-50 text-blue-700' })),
+    ...Array.from(areas).map(a => ({ label: a === 'widespread' ? 'Widespread / Multiple' : a.charAt(0).toUpperCase() + a.slice(1), icon: 'fa-location-dot', color: 'bg-purple-50 text-purple-700' })),
+    { label: progressionLabel(answers.q4), icon: 'fa-chart-line', color: 'bg-amber-50 text-amber-800' },
+    ...Array.from(triggers).map(t => ({ label: triggerLabel(t), icon: 'fa-bolt', color: 'bg-orange-50 text-orange-800' })),
+    { label: previousLabel(answers.q6), icon: 'fa-rotate-left', color: 'bg-slate-100 text-slate-600' }
+  ].filter(c => c.label);
+
+  chipData.forEach(chip => {
+    symContainer.innerHTML += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${chip.color}">
+      <i class="fa-solid ${chip.icon} text-[10px]" aria-hidden="true"></i>${chip.label}</span>`;
+  });
+}
+
+function CareRecommendations(data, info) {
+  $('res-guidance').textContent = info.guidance || data.clinical_guidance;
+}
+
+function DoctorReferral(data, syms) {
+  const redFlag = $('redFlagAlert');
+  const rfText = $('redFlagText');
+  redFlag.classList.add('hidden');
+
+  const disease = data.predicted_disease;
+  const info = DISEASES[disease] || {};
+  if (syms.has('swelling') && answers.q1 === 'today' && disease.includes('Urticaria')) {
+    redFlag.classList.remove('hidden');
+    rfText.textContent = 'Sudden-onset hives combined with swelling can precede anaphylaxis. If you experience throat swelling, tongue numbness, hoarseness, difficulty breathing, or dizziness, seek immediate emergency medical care (call 112 / 911).';
+  } else if (disease === 'Lesion — dermoscopic review recommended' && answers.q4 === 'worse') {
+    redFlag.classList.remove('hidden');
+    rfText.textContent = 'An atypical lesion that is actively changing, expanding, or bleeding requires immediate specialist evaluation. Schedule an urgent in-person dermoscopy with a dermatologist this week.';
+  } else if (syms.has('swelling') && syms.has('blistering') && answers.q4 === 'worse') {
+    redFlag.classList.remove('hidden');
+    rfText.textContent = 'Rapidly progressing blisters accompanied by skin sloughing or mucosal swelling can indicate a severe adverse cutaneous drug reaction. Seek medical care today.';
+  }
+
+  const box = $('doctorRecommendationBox');
+  const titleEl = $('doctorRecommendationTitle');
+  const textEl = $('doctorRecommendationText');
+  const printBtn = $('referralPrintBtn');
+  if (!box || !titleEl || !textEl) return;
+
+  const needsReferral = data.urgency === 'High' || data.urgency === 'Moderate' || (data.confidence !== undefined && data.confidence < 0.35);
+  const consultText = info.consult || '';
+
+  if (data.urgency === 'High') {
+    box.className = 'rounded-xl bg-rose-50 border border-rose-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+    titleEl.className = 'text-xs font-bold text-rose-900';
+    textEl.className = 'text-xs text-rose-800 leading-relaxed';
+    titleEl.textContent = 'Urgent Dermatologist Referral Recommended';
+    textEl.textContent = consultText || 'In-person clinical dermoscopy is advised promptly. Print this screening summary to share with your dermatologist.';
+  } else if (needsReferral) {
+    box.className = 'rounded-xl bg-blue-50 border border-blue-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+    titleEl.className = 'text-xs font-bold text-blue-900';
+    textEl.className = 'text-xs text-blue-900 leading-relaxed';
+    titleEl.textContent = 'Doctor Consultation Recommended';
+    textEl.textContent = consultText || 'Clinical confirmation by a physician is recommended. Bring this printed summary to an in-person visit.';
+  } else if (consultText) {
+    box.className = 'rounded-xl bg-blue-50 border border-blue-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+    titleEl.className = 'text-xs font-bold text-blue-900';
+    textEl.className = 'text-xs text-blue-900 leading-relaxed';
+    titleEl.textContent = 'Doctor Consultation Recommendation';
+    textEl.textContent = consultText;
+  } else {
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  if (printBtn) {
+    if (needsReferral) {
+      printBtn.classList.remove('hidden');
+    } else {
+      printBtn.classList.add('hidden');
+    }
+  }
+}
+
+function MedicalDisclaimer() {
+  // Disclaimer section is static and always visible in #report-medical-disclaimer
+}
+
+/* ── Parent Report Composer ── */
+function renderResult(data) {
+  _lastAiResult = data;
+  const disease = data.predicted_disease;
+  const info = DISEASES[disease] || {};
+  const syms = answers.q2;
+  const areas = answers.q3;
+  const triggers = answers.q5;
+
+  ScreeningHeader(data);
+  ScreeningResult(data);
+  ImageQualitySummary(data.image_quality, data.safety_advisories);
+  ConditionOverview(data, info);
+  DifferentialDiagnosis(data);
+  SymptomSummary(syms, areas, triggers);
+  CareRecommendations(data, info);
+  DoctorReferral(data, syms);
+  MedicalDisclaimer();
+
+  goTo(8);
+}
+
+/* ── Label Formatters ── */
+function durationLabel(v) {
+  return { today: 'Just today', days: '2–7 days', weeks: '1–4 weeks', months: '1–6 months', long: 'More than 6 months' }[v] || '';
+}
+function progressionLabel(v) {
+  return { worse: 'Progressively worsening', same: 'Stable', improving: 'Improving', flares: 'Comes and goes' }[v] || '';
+}
+function triggerLabel(v) {
+  return { soap: 'Skincare/Detergent', medication: 'Medication', food: 'Food allergen', sun: 'Sun/Heat', stress: 'Stress/Illness', insect: 'Insect/Plant', none: 'No clear trigger' }[v] || v;
+}
+function previousLabel(v) {
+  return { first: 'First occurrence', resolved: 'Resolved previously on own', treated: 'Treated with meds previously', recurring: 'Known chronic condition' }[v] || '';
+}
+
+/* ── Reset & Start Over ── */
+function startOver() {
+  ['q2', 'q3', 'q5'].forEach(q => answers[q].clear());
+  answers.q1 = answers.q4 = answers.q6 = null;
+  _lastAiResult = null;
+  document.querySelectorAll('.sel-card').forEach(c => c.classList.remove('selected'));
+  ['next-1', 'next-2', 'next-3', 'next-4', 'next-5'].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+  const sb = $('submitBtn'); if (sb) sb.disabled = true;
+  resetImage();
+  goTo(0);
+}
+
+/* ── Toast Notifications ── */
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'fixed bottom-5 right-5 bg-rose-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl z-50 flex items-center gap-2 transition transform duration-200';
+  t.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${msg}`;
+  document.body.appendChild(t);
+  setTimeout(() => {
+    t.style.opacity = '0';
+    setTimeout(() => t.remove(), 250);
+  }, 4000);
+}
+
+// Initial progress
+updateProgress();
+</script>
+</body>
+</html>
