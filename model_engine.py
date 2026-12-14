@@ -276,18 +276,18 @@ def assess_image_quality(pil_image: Image.Image) -> dict:
     else:
         lighting_rating = "Well-balanced Lighting"
 
-    # 4. Skin Tone Distribution Heuristic (YCrCb color space)
+    # 4. Skin Tone Distribution Heuristic (YCrCb color space, inclusive for Fitzpatrick I-VI & erythema)
     ycrcb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2YCrCb)
     cr = ycrcb[:, :, 1]
     cb = ycrcb[:, :, 2]
-    skin_mask = (cr >= 133) & (cr <= 173) & (cb >= 77) & (cb <= 127)
+    skin_mask = (cr >= 130) & (cr <= 185) & (cb >= 75) & (cb <= 130)
     skin_pct = float(np.mean(skin_mask) * 100.0)
 
     is_skin_detected = bool(skin_pct >= 8.0)
     if not is_skin_detected:
         warnings.append("Low skin surface chrominance detected. Please verify the photo is centered on skin.")
 
-    is_acceptable = bool((laplacian_var >= 25.0) and (mean_luminance >= 30.0) and not is_res_low)
+    is_acceptable = bool((laplacian_var >= 25.0) and (mean_luminance >= 30.0) and (skin_pct >= 3.0) and not is_res_low)
 
     return {
         "is_acceptable": bool(is_acceptable),
@@ -313,6 +313,13 @@ def predict_image(model, image_bytes: bytes, device: str = "cpu") -> dict:
 
     # Assess physical image quality prior to inference
     quality = assess_image_quality(image)
+
+    # Hard block for non-skin images (walls, documents, landscapes, objects)
+    if quality["skin_presence_pct"] < 3.0:
+        raise ValueError(
+            f"No human skin surface detected in the uploaded image ({quality['skin_presence_pct']}% skin match). "
+            "Please upload a clear, well-lit photo centered on the affected skin area."
+        )
 
     input_np = preprocess_numpy(image)
 

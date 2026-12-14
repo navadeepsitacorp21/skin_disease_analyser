@@ -789,8 +789,8 @@
 <!-- ── Footer ── -->
 <footer class="bg-white border-t border-slate-200 mt-auto no-print">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between text-xs text-slate-400">
-    <span>DermAI &bull; EfficientNet-B0 Screening Service</span>
-    <a href="/docs" target="_blank" class="hover:text-blue-600 transition flex items-center gap-1">
+    <span>DermAI &bull; Render Cloud Inference</span>
+    <a href="https://dermai-skin-analyser.onrender.com/docs" target="_blank" class="hover:text-blue-600 transition flex items-center gap-1">
       <i class="fa-solid fa-code text-[10px]"></i> Swagger API Docs
     </a>
   </div>
@@ -801,6 +801,7 @@
      CORE JAVASCRIPT
 ══════════════════════════════════════════════════════════ -->
 <script>
+const API_BASE_URL = 'https://dermai-skin-analyser.onrender.com'; // Set to '' for local backend
 let imageBlob = null;
 let fileName = 'image.jpg';
 let _lastAiResult = null;
@@ -1166,20 +1167,32 @@ async function runAnalysis() {
     $('loadStep3').className = 'flex items-center gap-2 text-xs text-slate-600';
   }, 1000);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 65000); // 65s timeout for Render Free Tier cold wake-up
+
   try {
     const form = new FormData();
     form.append('file', imageBlob, fileName);
-    const res = await fetch('/api/skin/predict', { method: 'POST', body: form });
+    const res = await fetch(`${API_BASE_URL}/api/skin/predict`, {
+      method: 'POST',
+      body: form,
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      throw new Error(e.detail || 'Inference failed');
+      throw new Error(e.detail || `Inference failed (HTTP ${res.status})`);
     }
     const data = await res.json();
     setTimeout(() => renderResult(data), 1400);
   } catch (err) {
+    clearTimeout(timeoutId);
+    const msg = err.name === 'AbortError'
+      ? 'Request timed out while waking the Render server. Please try again.'
+      : err.message;
     setTimeout(() => {
       startOver();
-      showToast('Analysis error: ' + err.message);
+      showToast(msg);
     }, 600);
   }
 }
