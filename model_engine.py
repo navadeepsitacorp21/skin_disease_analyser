@@ -1,6 +1,7 @@
 
 import io
 import os
+import json
 import cv2
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -136,7 +137,23 @@ ONNX_10_PATH = os.path.join(BASE_DIR, "best_model_10class.onnx")
 MODEL_10_PATH = os.path.join(BASE_DIR, "best_model_10class.pth")
 MODEL_5_PATH = os.path.join(BASE_DIR, "best_model.pth")
 SKIN_GATE_PATH = os.path.join(BASE_DIR, "skin_gate.onnx")
+IMAGENET_GATE_PATH = os.path.join(BASE_DIR, "imagenet_gate.onnx")
+IMAGENET_CLASSES_PATH = os.path.join(BASE_DIR, "imagenet_classes.json")
 _skin_gate_session = None
+_imagenet_gate_session = None
+_imagenet_classes = None
+
+NON_SKIN_IMAGENET_KEYWORDS = (
+    "book jacket", "comic book", "menu", "web site", "envelope", "scoreboard", "street sign", "traffic light",
+    "palace", "church", "monastery", "castle", "cinema", "library", "mosque", "barn", "greenhouse",
+    "boathouse", "mobile home", "patio", "bridge", "viaduct", "fountain", "obelisk", "stone wall", "brick",
+    "tile roof", "window screen", "shoji", "bookcase", "wardrobe", "desk", "dining table", "park bench",
+    "suit", "trench coat", "jersey", "jean", "cardigan", "sweatshirt", "academic gown", "vestment", "kimono",
+    "laptop", "desktop computer", "monitor", "screen", "television", "cellular telephone", "keyboard",
+    "sports car", "convertible", "minivan", "limousine", "cab", "jeep", "pickup", "tractor", "airliner",
+    "valley", "cliff", "lakeside", "seashore", "alp", "volcano", "coral reef", "promontory",
+    "cardboard", "carton", "crate", "doormat", "prayer rug", "quilt", "pillow"
+)
 
 
 def get_skin_gate_session():
@@ -145,6 +162,16 @@ def get_skin_gate_session():
         _skin_gate_session = ort.InferenceSession(SKIN_GATE_PATH, providers=["CPUExecutionProvider"])
         print(f"Loaded Skin Gatekeeper ONNX: {SKIN_GATE_PATH}")
     return _skin_gate_session
+
+
+def get_imagenet_gate():
+    global _imagenet_gate_session, _imagenet_classes
+    if _imagenet_gate_session is None and ORT_AVAILABLE and os.path.exists(IMAGENET_GATE_PATH) and os.path.exists(IMAGENET_CLASSES_PATH):
+        _imagenet_gate_session = ort.InferenceSession(IMAGENET_GATE_PATH, providers=["CPUExecutionProvider"])
+        with open(IMAGENET_CLASSES_PATH, "r", encoding="utf-8") as f:
+            _imagenet_classes = json.load(f)
+        print(f"Loaded ImageNet-1K Rejector ONNX: {IMAGENET_GATE_PATH}")
+    return _imagenet_gate_session, _imagenet_classes
 
 
 def preprocess_numpy(pil_image: Image.Image) -> np.ndarray:
@@ -404,6 +431,22 @@ def predict_image(model, image_bytes: bytes, device: str = "cpu") -> dict:
             "The uploaded image appears to be a poster, graphic, document, or distant scene rather than a close-up skin photo. "
             "Please upload a close-up photo of the affected skin area only."
         )
+
+    # Zero-training semantic non-skin rejector (ImageNet-1K MobileNetV3-Small ONNX)
+    inet_sess, inet_cats = get_imagenet_gate()
+    if inet_sess is not None and inet_cats:
+        inet_in = inet_sess.get_inputs()[0].name
+        inet_logits = inet_sess.run(None, {inet_in: input_np})[0][0]
+        inet_exp = np.exp(inet_logits - np.max(inet_logits))
+        inet_probs = inet_exp / np.sum(inet_exp)
+        top_inet_idx = int(np.argmax(inet_probs))
+        top_inet_prob = float(inet_probs[top_inet_idx])
+        top_inet_label = inet_cats[top_inet_idx].lower()
+        if top_inet_prob >= 0.35 and any(kw in top_inet_label for kw in NON_SKIN_IMAGENET_KEYWORDS):
+            raise ValueError(
+                f"Non-skin object or scene detected ('{inet_cats[top_inet_idx]}'). "
+                "Please upload a clear close-up photo of the affected skin area only."
+            )
 
     if ORT_AVAILABLE and isinstance(model, ort.InferenceSession):
         input_name = model.get_inputs()[0].name

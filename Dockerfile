@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy microservice code and ONNX/PyTorch model weights
 COPY api.py model_engine.py ./
-COPY best_model_10class.pth best_model_10class.onnx ./
+COPY best_model_10class.pth best_model_10class.onnx imagenet_gate.onnx imagenet_classes.json ./
 COPY static/ ./static/
 
 EXPOSE 5000
