@@ -48,55 +48,55 @@ DISEASE_INFO = {
     "Tinea / Fungal infections (Ringworm)": {
         "description": "Superficial fungal infection (dermatophytosis) marked by circular or ring-shaped scaly patches with raised erythematous borders and central clearing. Highly prevalent in warm, humid climates.",
         "urgency": "Routine",
-        "guidance": "Keep the affected area clean and dry. Avoid sharing towels, combs, or clothing. Over-the-counter or prescribed topical antifungals (e.g., clotrimazole, terbinafine, luliconazole) are effective. Strictly avoid steroid creams as they worsen fungal spread."
+        "guidance": "Keep the affected area clean and dry, and avoid sharing towels, combs, or clothing. Strictly avoid unprescribed steroid creams as they worsen fungal spread. Consult a physician or dermatologist for appropriate care."
     },
     # 2. Eczema
     "Eczema / Atopic dermatitis": {
         "description": "Chronic inflammatory pruritic skin condition characterized by dry, red, itchy, and thickened (lichenified) skin patches. Frequently flares with environmental changes or allergen exposure.",
         "urgency": "Routine",
-        "guidance": "Moisturize frequently with thick, fragrance-free emollients immediately after bathing. Avoid harsh soaps, hot water, and known irritants. Mild topical corticosteroids or calcineurin inhibitors may be prescribed for acute flares."
+        "guidance": "Moisturize frequently with thick, fragrance-free emollients immediately after bathing. Avoid harsh soaps, hot water, and known irritants. Consult a physician or dermatologist if flares persist or worsen."
     },
     # 3. Contact Dermatitis
     "Contact dermatitis (Allergic & Irritant)": {
         "description": "Localized skin reaction triggered by direct contact with a specific irritant or allergen (such as hair dye/PPD, cement, footwear rubber, nickel, detergents, or parthenium weed).",
         "urgency": "Routine",
-        "guidance": "Identify and eliminate contact with the suspected trigger. Wash the skin immediately after any accidental exposure. Apply cold compresses and soothing barrier creams or prescribed topical steroids."
+        "guidance": "Identify and avoid contact with the suspected trigger. Wash the skin gently after accidental exposure and apply cool compresses or a soothing barrier moisturizer. Consult a dermatologist if episodes recur."
     },
     # 4. Acne
     "Acne vulgaris & Rosacea": {
         "description": "Inflammation of the pilosebaceous units presenting with comedones (blackheads/whiteheads), red papules, pustules, or deeper inflammatory nodules on the face, chest, or back.",
         "urgency": "Routine",
-        "guidance": "Cleanse gently twice daily with a non-comedogenic foaming cleanser containing salicylic acid or benzoyl peroxide. Avoid picking or squeezing lesions to prevent post-inflammatory hyperpigmentation (dark spots) and scarring."
+        "guidance": "Cleanse gently twice daily with a mild, non-comedogenic cleanser. Avoid picking or squeezing lesions to prevent dark spots and scarring. Consult a dermatologist if lesions are painful, cystic, or scarring."
     },
     # 5. Folliculitis / Bacterial
     "Folliculitis & Bacterial infections": {
         "description": "Superficial or deep infection/inflammation of hair follicles or skin by bacteria (commonly Staphylococcus aureus), producing tender red bumps, boils (furuncles), or honey-colored crusts (impetigo).",
         "urgency": "Routine",
-        "guidance": "Maintain good hygiene, avoid shaving over active lesions, wear loose-fitting breathable clothing, and apply warm compresses. Topical or oral antibacterial agents may be prescribed by a physician."
+        "guidance": "Maintain gentle hygiene, avoid shaving over active lesions, wear loose-fitting breathable clothing, and apply warm compresses. Seek clinician assessment if lesions worsen, spread, or become painful."
     },
     # 6. Psoriasis / Lichen Planus
     "Psoriasis & Lichen Planus": {
         "description": "Chronic autoimmune papulosquamous conditions presenting as well-demarcated silvery scaly plaques (Psoriasis) or violaceous (purple), pruritic, flat-topped polygonal papules (Lichen Planus).",
         "urgency": "Routine",
-        "guidance": "Maintain daily skin hydration. Medical management includes topical corticosteroids, vitamin D analogues, or phototherapy. Any accompanying joint pain warrants clinical screening for psoriatic arthritis."
+        "guidance": "Maintain daily skin hydration and avoid picking or scratching plaques. Consult a dermatologist for confirmation and a long-term care plan; any accompanying joint pain warrants clinical evaluation."
     },
     # 7. Scabies
     "Scabies & Parasitic infestations": {
         "description": "Highly contagious parasitic skin infestation caused by Sarcoptes scabiei mites. Classic presentation includes intensely itchy small papules, excoriations, and linear burrows in finger webs, wrists, and waistline, worse at night.",
         "urgency": "Moderate",
-        "guidance": "Requires prescription permethrin 5% cream applied from neck to toes, or oral ivermectin. All household members and close contacts must be treated simultaneously, and all bedsheets/clothing washed in hot water."
+        "guidance": "Avoid close skin-to-skin contact and wash all bedsheets and clothing in hot water. Prompt in-person medical evaluation is recommended so appropriate care can be arranged for you and close household contacts."
     },
     # 8. Urticaria
     "Urticaria & Allergic wheals (Hives)": {
         "description": "Acute or chronic allergic reaction causing transient, intensely itchy raised wheals that move around the body. Often triggered by foods, medications, viral infections, dust mites, or extreme heat.",
         "urgency": "Moderate",
-        "guidance": "Non-sedating oral antihistamines (cetirizine, fexofenadine, bilastine) are the standard first-line treatment. Seek emergency care immediately if accompanied by lip/tongue swelling, hoarseness, or difficulty breathing."
+        "guidance": "Avoid suspected triggers, wear loose clothing, and apply cool compresses to soothe itching. Seek emergency care immediately if accompanied by lip/tongue swelling, hoarseness, or difficulty breathing."
     },
     # 9. Pigmentary
     "Pigmentary disorders (Melasma & Vitiligo)": {
         "description": "Melanocyte dysfunction resulting in hyperpigmented brown/grey facial patches (Melasma) or depigmented milky-white macules (Vitiligo). Very common concern in South Asian skin tones.",
         "urgency": "Routine",
-        "guidance": "Broad-spectrum sunscreen (SPF 50+ with blue light/iron oxide protection) is essential daily. Dermatologists manage these with topical depigmenting agents (azelaic acid, kojic acid) or targeted phototherapy."
+        "guidance": "Use daily broad-spectrum sun protection and avoid unverified bleaching creams. Consult a dermatologist for a clinical examination and safe, tailored pigment management options."
     },
     # 10. Lesion
     "Lesion — dermoscopic review recommended": {
@@ -108,22 +108,22 @@ DISEASE_INFO = {
     "Eczema / dermatitis": {
         "description": "Inflammation of the skin characterized by itchy, red, and dry patches.",
         "urgency": "Routine",
-        "guidance": "Moisturize frequently, avoid known irritants or allergens, and consult a healthcare provider for topical treatments if symptoms persist."
+        "guidance": "Moisturize frequently, avoid known irritants or allergens, and consult a healthcare provider if symptoms persist."
     },
     "Urticaria / allergic reaction": {
         "description": "Raised, itchy wheals or hives commonly triggered by allergic reactions, infections, or stress.",
         "urgency": "Moderate",
-        "guidance": "Over-the-counter antihistamines may help relieve symptoms. Seek immediate medical emergency care if accompanied by swelling of lips/throat or difficulty breathing."
+        "guidance": "Avoid suspected triggers and apply cool compresses to soothe itching. Seek immediate medical emergency care if accompanied by swelling of lips/throat or difficulty breathing."
     },
     "Folliculitis / acne-like": {
         "description": "Inflammation or infection of hair follicles resulting in red bumps, pimples, or pustules.",
         "urgency": "Routine",
-        "guidance": "Keep the area clean, avoid popping or squeezing lesions, and use mild antibacterial or acne-friendly cleansers. See a doctor if worsening or painful."
+        "guidance": "Keep the area clean, avoid popping or squeezing lesions, and use mild cleansers. See a doctor if worsening or painful."
     },
     "Psoriasis / papulosquamous": {
         "description": "Chronic autoimmune condition causing rapid skin cell buildup, producing scaly, silvery plaques.",
         "urgency": "Routine",
-        "guidance": "Consult a dermatologist for specialized treatment plans, which may include topical corticosteroids, phototherapy, or systemic therapies."
+        "guidance": "Maintain daily skin hydration and consult a dermatologist for confirmation and a tailored management plan."
     }
 }
 
@@ -135,6 +135,16 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ONNX_10_PATH = os.path.join(BASE_DIR, "best_model_10class.onnx")
 MODEL_10_PATH = os.path.join(BASE_DIR, "best_model_10class.pth")
 MODEL_5_PATH = os.path.join(BASE_DIR, "best_model.pth")
+SKIN_GATE_PATH = os.path.join(BASE_DIR, "skin_gate.onnx")
+_skin_gate_session = None
+
+
+def get_skin_gate_session():
+    global _skin_gate_session
+    if _skin_gate_session is None and ORT_AVAILABLE and os.path.exists(SKIN_GATE_PATH):
+        _skin_gate_session = ort.InferenceSession(SKIN_GATE_PATH, providers=["CPUExecutionProvider"])
+        print(f"Loaded Skin Gatekeeper ONNX: {SKIN_GATE_PATH}")
+    return _skin_gate_session
 
 
 def preprocess_numpy(pil_image: Image.Image) -> np.ndarray:
@@ -283,11 +293,54 @@ def assess_image_quality(pil_image: Image.Image) -> dict:
     skin_mask = (cr >= 130) & (cr <= 185) & (cb >= 75) & (cb <= 130)
     skin_pct = float(np.mean(skin_mask) * 100.0)
 
-    is_skin_detected = bool(skin_pct >= 8.0)
+    # Center 50%x50% region skin coverage (where the lesion/rash should be framed)
+    mh, mw = skin_mask.shape
+    center_mask = skin_mask[mh // 4 : 3 * mh // 4, mw // 4 : 3 * mw // 4]
+    center_skin_pct = float(np.mean(center_mask) * 100.0)
+
+    # 5. Scene / Poster / Graphic / Document / Flat-surface heuristics
+    edge_density_pct = float(np.mean(cv2.Canny(gray, 100, 200) > 0) * 100.0)
+    dark_bg_pct = float(np.mean(gray < 25) * 100.0)
+    gray_std = float(np.std(gray))
+    is_flat_surface = bool(gray_std < 7.0)
+    if is_flat_surface:
+        warnings.append("Image appears to be a uniform or flat surface with no visible skin lesion.")
+
+    # Optional distant-person / multi-person check via built-in OpenCV Haar cascade
+    face_count = 0
+    max_face_ratio = 0.0
+    try:
+        cascade_path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+        if os.path.exists(cascade_path):
+            face_clf = cv2.CascadeClassifier(cascade_path)
+            faces = face_clf.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(24, 24))
+            face_count = len(faces)
+            if face_count > 0:
+                max_face_ratio = max(float(fw) / float(mw) for (_, _, fw, _) in faces)
+    except Exception:
+        pass
+
+    is_skin_detected = bool(skin_pct >= 15.0 and center_skin_pct >= 15.0)
     if not is_skin_detected:
         warnings.append("Low skin surface chrominance detected. Please verify the photo is centered on skin.")
 
-    is_acceptable = bool((laplacian_var >= 25.0) and (mean_luminance >= 30.0) and (skin_pct >= 3.0) and not is_res_low)
+    is_poster_or_scene = bool(
+        (face_count >= 2)
+        or (face_count == 1 and max_face_ratio < 0.22 and skin_pct < 45.0)
+        or (skin_pct < 35.0 and (dark_bg_pct > 25.0 or edge_density_pct > 12.0))
+    )
+    if is_poster_or_scene:
+        warnings.append("Image appears to be a non-clinical scene, graphic, or distant photo rather than a close-up skin area.")
+
+    is_acceptable = bool(
+        (laplacian_var >= 25.0)
+        and (mean_luminance >= 30.0)
+        and (skin_pct >= 15.0)
+        and (center_skin_pct >= 15.0)
+        and not is_poster_or_scene
+        and not is_flat_surface
+        and not is_res_low
+    )
 
     return {
         "is_acceptable": bool(is_acceptable),
@@ -298,7 +351,10 @@ def assess_image_quality(pil_image: Image.Image) -> dict:
         "mean_luminance": float(round(mean_luminance, 1)),
         "lighting_rating": str(lighting_rating),
         "skin_presence_pct": float(round(skin_pct, 1)),
+        "center_skin_pct": float(round(center_skin_pct, 1)),
         "skin_detected": bool(is_skin_detected),
+        "is_poster_or_scene": bool(is_poster_or_scene),
+        "is_flat_surface": bool(is_flat_surface),
         "warnings": [str(x) for x in warnings]
     }
 
@@ -314,14 +370,40 @@ def predict_image(model, image_bytes: bytes, device: str = "cpu") -> dict:
     # Assess physical image quality prior to inference
     quality = assess_image_quality(image)
 
-    # Hard block for non-skin images (walls, documents, landscapes, objects)
-    if quality["skin_presence_pct"] < 3.0:
+    input_np = preprocess_numpy(image)
+
+    if quality.get("is_flat_surface"):
         raise ValueError(
-            f"No human skin surface detected in the uploaded image ({quality['skin_presence_pct']}% skin match). "
-            "Please upload a clear, well-lit photo centered on the affected skin area."
+            "No visible skin lesion or texture detected (image appears to be a uniform/flat surface). "
+            "Please upload a clear close-up photo of the affected skin area."
         )
 
-    input_np = preprocess_numpy(image)
+    # ML Binary Skin vs. Non-Skin Gatekeeper (MobileNetV3-Small ONNX)
+    gate_session = get_skin_gate_session()
+    if gate_session is not None:
+        gate_in = gate_session.get_inputs()[0].name
+        gate_logits = gate_session.run(None, {gate_in: input_np})[0][0]
+        gate_exp = np.exp(gate_logits - np.max(gate_logits))
+        gate_probs = gate_exp / np.sum(gate_exp)
+        skin_prob = float(gate_probs[1])  # class 0: non_skin, class 1: skin
+        if skin_prob < 0.50:
+            raise ValueError(
+                f"No human skin lesion or skin surface detected (skin confidence: {skin_prob*100:.1f}%). "
+                "Please upload a clear close-up photo of the affected skin area."
+            )
+    else:
+        # Fallback OpenCV color heuristics when skin_gate.onnx is absent
+        if quality["skin_presence_pct"] < 15.0 or quality["center_skin_pct"] < 15.0:
+            raise ValueError(
+                f"No close-up human skin surface detected (skin: {quality['skin_presence_pct']}%, center: {quality['center_skin_pct']}%). "
+                "Please upload a clear, well-lit close-up photo centered on the affected skin area."
+            )
+
+    if quality.get("is_poster_or_scene"):
+        raise ValueError(
+            "The uploaded image appears to be a poster, graphic, document, or distant scene rather than a close-up skin photo. "
+            "Please upload a close-up photo of the affected skin area only."
+        )
 
     if ORT_AVAILABLE and isinstance(model, ort.InferenceSession):
         input_name = model.get_inputs()[0].name

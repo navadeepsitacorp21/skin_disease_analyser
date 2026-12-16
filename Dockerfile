@@ -23,9 +23,9 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy microservice code and 10-class model weights
+# Copy microservice code and ONNX/PyTorch model weights
 COPY api.py model_engine.py ./
-COPY best_model_10class.pth ./
+COPY best_model_10class.pth best_model_10class.onnx ./
 COPY static/ ./static/
 
 EXPOSE 5000

@@ -801,7 +801,7 @@
      CORE JAVASCRIPT
 ══════════════════════════════════════════════════════════ -->
 <script>
-const API_BASE_URL = 'https://dermai-skin-analyser.onrender.com'; // Set to '' for local backend
+const API_BASE_URL = new URLSearchParams(window.location.search).get('local') === '1' ? '' : 'https://dermai-skin-analyser.onrender.com';
 let imageBlob = null;
 let fileName = 'image.jpg';
 let _lastAiResult = null;
