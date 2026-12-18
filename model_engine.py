@@ -325,10 +325,11 @@ def assess_image_quality(pil_image: Image.Image) -> dict:
     center_mask = skin_mask[mh // 4 : 3 * mh // 4, mw // 4 : 3 * mw // 4]
     center_skin_pct = float(np.mean(center_mask) * 100.0)
 
-    # 5. Scene / Poster / Graphic / Document / Flat-surface heuristics
+    # 5. Scene / Poster / Graphic / Document / Flat-surface / Erythema variation heuristics
     edge_density_pct = float(np.mean(cv2.Canny(gray, 100, 200) > 0) * 100.0)
     dark_bg_pct = float(np.mean(gray < 25) * 100.0)
     gray_std = float(np.std(gray))
+    erythema_std = float(np.std(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)[:, :, 1]))
     is_flat_surface = bool(gray_std < 7.0)
     if is_flat_surface:
         warnings.append("Image appears to be a uniform or flat surface with no visible skin lesion.")
@@ -382,6 +383,7 @@ def assess_image_quality(pil_image: Image.Image) -> dict:
         "skin_detected": bool(is_skin_detected),
         "is_poster_or_scene": bool(is_poster_or_scene),
         "is_flat_surface": bool(is_flat_surface),
+        "erythema_std": float(round(erythema_std, 2)),
         "warnings": [str(x) for x in warnings]
     }
 
@@ -520,6 +522,13 @@ def predict_image(model, image_bytes: bytes, device: str = "cpu") -> dict:
     if confidence < 0.35:
         safety_advisories.append(
             "Low Diagnostic Certainty: Model probability is under 35%. Please do not initiate self-treatment without physician examination."
+        )
+
+    # Safe Healthy / No Strong Lesion Pattern Advisory
+    if confidence < 0.40 and quality.get("erythema_std", 99.0) < 1.3:
+        safety_advisories.append(
+            "No Strong Lesion Pattern Detected: Model certainty is low (< 40%) and skin color variation is minimal. "
+            "If your skin appears normal and you have no symptoms, no visible condition may be present; otherwise consult a clinician."
         )
 
     info = DISEASE_INFO.get(predicted_class, {
