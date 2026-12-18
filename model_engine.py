@@ -524,11 +524,12 @@ def predict_image(model, image_bytes: bytes, device: str = "cpu") -> dict:
             "Low Diagnostic Certainty: Model probability is under 35%. Please do not initiate self-treatment without physician examination."
         )
 
-    # Safe Healthy / No Strong Lesion Pattern Advisory
+    # Safe Healthy / No Clear Skin Condition Advisory
     if confidence < 0.40 and quality.get("erythema_std", 99.0) < 1.3:
         safety_advisories.append(
-            "No Strong Lesion Pattern Detected: Model certainty is low (< 40%) and skin color variation is minimal. "
-            "If your skin appears normal and you have no symptoms, no visible condition may be present; otherwise consult a clinician."
+            "No Clear Skin Condition Detected: The image shows minimal visual signs of a skin condition. "
+            "If your skin looks normal and you have no symptoms, no concern may be present; "
+            "if you notice discomfort, itching, or changes, please consult a doctor."
         )
 
     info = DISEASE_INFO.get(predicted_class, {
